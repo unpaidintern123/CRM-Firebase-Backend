@@ -1,5 +1,5 @@
 import { google } from "googleapis";
-import { getFirestore } from "./firebase.js";
+import { getFirestore, getServiceAccountCredentials } from "./firebase.js";
 import { LEAD_FIELD_MAP } from "./mapper.js";
 import {
   DATE_FIELDS,
@@ -47,9 +47,9 @@ const HEADER_ALIASES = {
 };
 
 function getGoogleAuth() {
-  const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+  const { clientEmail, privateKey } = getServiceAccountCredentials();
   return new google.auth.JWT({
-    email: process.env.FIREBASE_CLIENT_EMAIL,
+    email: clientEmail,
     key: privateKey,
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
@@ -247,7 +247,7 @@ export async function syncLeadsSheetToFirestore(options = {}) {
 
   const auth = getGoogleAuth();
   const sheets = google.sheets({ version: "v4", auth });
-  const readRange = `${sheetName}!A:AQ`;
+  const readRange = `${sheetName}!A:AS`;
   // UNFORMATTED_VALUE keeps Sheets serials with fractional time (visit/booked clock).
   // FORMATTED_VALUE often returns date-only display text and drops time into Firebase.
   const response = await sheets.spreadsheets.values.get({

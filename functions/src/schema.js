@@ -48,6 +48,7 @@ export const leadsQuerySchema = z.object({
   city: nullableString,
   platform: nullableString,
   search: nullableString,
+  since: nullableString,
   limit: z.coerce.number().optional(),
 });
 
@@ -86,4 +87,9 @@ export const adminSyncAssigneesSchema = z.object({
   syncedBy: nullableString.optional().default("unknown"),
   usersSnapshot: z.array(z.any()).optional().default([]),
   users: z.array(z.any()).optional().default([]),
+});
+
+export const deleteLeadsSchema = z.object({
+  leadUniqueIds: z.array(z.string().min(1)).min(1).max(100),
+  actor: nullableString.optional().default("admin_delete"),
 });

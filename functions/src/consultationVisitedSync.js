@@ -1,6 +1,6 @@
 import { updateMultipleLeadRowsInSheets } from "./sheetsExport.js";
 import { google } from "googleapis";
-import { getFirestore } from "./firebase.js";
+import { getFirestore, getServiceAccountCredentials } from "./firebase.js";
 import { ApiError } from "./errors.js";
 import { normalizeDateToIso } from "./sheetDateUtils.js";
 
@@ -9,9 +9,9 @@ function nowIso() {
 }
 
 function getGoogleAuth() {
-  const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+  const { clientEmail, privateKey } = getServiceAccountCredentials();
   return new google.auth.JWT({
-    email: process.env.FIREBASE_CLIENT_EMAIL,
+    email: clientEmail,
     key: privateKey,
     scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
   });

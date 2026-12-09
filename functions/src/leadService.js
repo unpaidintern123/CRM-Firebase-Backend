@@ -263,6 +263,116 @@ export async function getLegacyLeadsPayload(filters = {}) {
   return jsonStr;
 }
 
+/**
+ * Lightweight delta query for leads created or updated after `since` (ISO timestamp).
+ * Uses the existing (assignedTo ASC, updatedAt DESC) composite index so empty checks cost 1 read.
+ */
+export async function getLeadUpdatesSince(filters = {}) {
+  const serverTime = new Date().toISOString();
+  const assignedTo = filters.assignedTo ? String(filters.assignedTo).trim() : "";
+  const rawSince = filters.since ? String(filters.since).trim() : "";
+  const sinceDate = rawSince ? new Date(rawSince) : null;
+  const sinceIso =
+    sinceDate && !Number.isNaN(sinceDate.getTime())
+      ? sinceDate.toISOString()
+      : new Date(Date.now() - 5 * 60 * 1000).toISOString();
+  const maxLimit = Math.min(Math.max(Number(filters.limit) || 200, 1), 500);
+
+  const db = getFirestore();
+  let query = db.collection("leads");
+  if (assignedTo) {
+    query = query.where("assignedTo", "==", assignedTo);
+  }
+  query = query
+    .where("updatedAt", ">", sinceIso)
+    .orderBy("updatedAt", "desc")
+    .limit(maxLimit);
+
+  const snap = await query.get();
+  const rawDocs = snap.docs.map((doc) => ({ ...doc.data(), leadUniqueId: doc.id }));
+
+  const visibleDocs = rawDocs.filter(
+    (lead) => (lead.assignmentStatus || "assigned") !== "pending"
+  );
+
+  // Keep per-user in-memory cache warm if already populated
+  if (assignedTo && visibleDocs.length > 0) {
+    const existingCache = userLeadsCache.get(assignedTo);
+    if (existingCache?.docs) {
+      const merged = [...existingCache.docs];
+      for (const doc of visibleDocs) {
+        const idx = merged.findIndex((l) => l.leadUniqueId === doc.leadUniqueId);
+        if (idx !== -1) {
+          merged[idx] = { ...merged[idx], ...doc };
+        } else {
+          merged.unshift(doc);
+        }
+      }
+      userLeadsCache.set(assignedTo, {
+        docs: merged,
+        legacyString: null,
+        cachedAt: Date.now(),
+      });
+    }
+  }
+
+  return {
+    leads: visibleDocs.map(toLegacyLead),
+    serverTime,
+  };
+}
+
+/**
+ * Permanently deletes one or more leads and their related logs from Firestore.
+ */
+export async function deleteLeads(leadUniqueIds = [], actor = "admin_delete") {
+  const db = getFirestore();
+  const ids = [...new Set((leadUniqueIds || []).map((id) => String(id || "").trim()).filter(Boolean))];
+  if (!ids.length) {
+    throw new ApiError(400, "MISSING_LEAD_IDS", "At least one leadUniqueId is required");
+  }
+
+  const deletedIds = [];
+  const notFoundIds = [];
+  let deletedLogsCount = 0;
+  const logCollections = ["followUpLogs", "consultationLogs", "leadStatusTracking", "userActivityLogs"];
+
+  for (const id of ids) {
+    const leadRef = db.collection("leads").doc(id);
+    const snap = await leadRef.get();
+    if (!snap.exists) {
+      notFoundIds.push(id);
+      continue;
+    }
+
+    const batch = db.batch();
+    batch.delete(leadRef);
+
+    for (const colName of logCollections) {
+      const logSnap = await db.collection(colName).where("leadUniqueId", "==", id).get();
+      logSnap.forEach((doc) => {
+        batch.delete(doc.ref);
+        deletedLogsCount += 1;
+      });
+    }
+
+    await batch.commit();
+    deletedIds.push(id);
+  }
+
+  if (deletedIds.length > 0) {
+    invalidateLeadsCache({ includeCampaigns: true });
+  }
+
+  return {
+    deletedIds,
+    notFoundIds,
+    deletedCount: deletedIds.length,
+    deletedLogsCount,
+    actor,
+  };
+}
+
 export async function updateLead(payload, options = {}) {
   const db = getFirestore();
   const leadRef = db.collection("leads").doc(payload.leadUniqueId);

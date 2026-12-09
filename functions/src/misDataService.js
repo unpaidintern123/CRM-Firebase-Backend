@@ -1,13 +1,14 @@
 import { google } from "googleapis";
 import { ApiError } from "./errors.js";
+import { getServiceAccountCredentials } from "./firebase.js";
 
 const DEFAULT_MIS_SPREADSHEET_ID = "1seVqJ5xPqva1Si6CXDpuZSePvP40PDO2fzJSJfss8GU";
 const DEFAULT_MIS_SHEET_NAME = "MIS Data";
 
 function getGoogleAuth() {
-  const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+  const { clientEmail, privateKey } = getServiceAccountCredentials();
   return new google.auth.JWT({
-    email: process.env.FIREBASE_CLIENT_EMAIL,
+    email: clientEmail,
     key: privateKey,
     scopes: ["https://www.googleapis.com/auth/spreadsheets.readonly"],
   });

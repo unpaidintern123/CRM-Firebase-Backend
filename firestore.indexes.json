@@ -60,13 +60,6 @@
       ]
     },
     {
-      "collectionGroup": "consultationLogs",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "createdAt", "order": "DESCENDING" }
-      ]
-    },
-    {
       "collectionGroup": "leadStatusTracking",
       "queryScope": "COLLECTION",
       "fields": [

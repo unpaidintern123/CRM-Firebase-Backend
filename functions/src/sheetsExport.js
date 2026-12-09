@@ -1,13 +1,13 @@
 import { google } from "googleapis";
 import { getLeads } from "./leadService.js";
-import { getFirestore } from "./firebase.js";
+import { getFirestore, getServiceAccountCredentials } from "./firebase.js";
 import { toSheetsSerialDate } from "./sheetDateUtils.js";
 import { LEAD_FIELD_MAP } from "./mapper.js";
 
 function getGoogleAuth() {
-  const privateKey = (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+  const { clientEmail, privateKey } = getServiceAccountCredentials();
   return new google.auth.JWT({
-    email: process.env.FIREBASE_CLIENT_EMAIL,
+    email: clientEmail,
     key: privateKey,
     scopes: ["https://www.googleapis.com/auth/spreadsheets"],
   });
@@ -565,7 +565,7 @@ export async function runLogsExportSync({ dryRun = false, fullRebuild = false, b
 function mergeLeadRowValues(existingValues = [], lead) {
   const newRowValues = toRow(lead);
   const mergedValues = [];
-  const totalCols = Math.max(newRowValues.length, existingValues.length, 43);
+  const totalCols = Math.max(newRowValues.length, existingValues.length, 45);
   for (let i = 0; i < totalCols; i++) {
     const newVal = newRowValues[i];
     const existingVal = existingValues[i];
@@ -686,14 +686,14 @@ export async function updateSingleLeadRowInSheets(lead, options = {}) {
     try {
       const existingResp = await sheets.spreadsheets.values.get({
         spreadsheetId,
-        range: `${sheetName}!A${foundRow}:AQ${foundRow}`,
+        range: `${sheetName}!A${foundRow}:AS${foundRow}`,
       });
       existingValues = (existingResp.data.values && existingResp.data.values[0]) || [];
     } catch (_) {
       existingValues = [];
     }
 
-    const totalCols = Math.max(newRowValues.length, existingValues.length, 43);
+    const totalCols = Math.max(newRowValues.length, existingValues.length, 45);
     const mergedValues = [];
     for (let i = 0; i < totalCols; i++) {
       const newVal = newRowValues[i];
@@ -709,7 +709,7 @@ export async function updateSingleLeadRowInSheets(lead, options = {}) {
 
     await sheets.spreadsheets.values.update({
       spreadsheetId,
-      range: `${sheetName}!A${foundRow}:AQ${foundRow}`,
+      range: `${sheetName}!A${foundRow}:AS${foundRow}`,
       valueInputOption: "USER_ENTERED",
       requestBody: { values: [mergedValues] },
     });
@@ -717,7 +717,7 @@ export async function updateSingleLeadRowInSheets(lead, options = {}) {
   } else if (allowAppend) {
     await sheets.spreadsheets.values.append({
       spreadsheetId,
-      range: `${sheetName}!A:AQ`,
+      range: `${sheetName}!A:AS`,
       valueInputOption: "USER_ENTERED",
       insertDataOption: "INSERT_ROWS",
       requestBody: { values: [newRowValues] },
@@ -858,7 +858,7 @@ export async function updateMultipleLeadRowsInSheets(leads, options = {}) {
 
   const resp = await sheets.spreadsheets.values.get({
     spreadsheetId,
-    range: `${sheetName}!A:AQ`,
+    range: `${sheetName}!A:AS`,
   });
 
   const allRows = resp.data.values || [];
@@ -894,7 +894,7 @@ export async function updateMultipleLeadRowsInSheets(leads, options = {}) {
     const foundRow = idToRowMap.get(targetId) || idToRowMap.get(cleanTargetId);
 
     const mergedValues = [];
-    const totalCols = Math.max(newRowValues.length, existingValues.length, 43);
+    const totalCols = Math.max(newRowValues.length, existingValues.length, 45);
     for (let i = 0; i < totalCols; i++) {
       const newVal = newRowValues[i];
       const existingVal = existingValues[i];
@@ -909,7 +909,7 @@ export async function updateMultipleLeadRowsInSheets(leads, options = {}) {
 
     if (foundRow) {
       updateData.push({
-        range: `${sheetName}!A${foundRow}:AQ${foundRow}`,
+        range: `${sheetName}!A${foundRow}:AS${foundRow}`,
         values: [mergedValues],
       });
     } else if (allowAppend) {
@@ -935,7 +935,7 @@ export async function updateMultipleLeadRowsInSheets(leads, options = {}) {
   if (appendData.length) {
     await sheets.spreadsheets.values.append({
       spreadsheetId,
-      range: `${sheetName}!A:AQ`,
+      range: `${sheetName}!A:AS`,
       valueInputOption: "USER_ENTERED",
       insertDataOption: "INSERT_ROWS",
       requestBody: { values: appendData },

@@ -6,6 +6,7 @@ import { ApiError, errorResponse } from "./errors.js";
 import {
   adminSyncAssigneesSchema,
   consultationVisitedSyncSchema,
+  deleteLeadsSchema,
   inboundSyncSchema,
   leadUpdateSchema,
   leadsQuerySchema,
@@ -14,10 +15,12 @@ import {
 } from "./schema.js";
 import {
   createLead,
+  deleteLeads,
   getCampaignNameOptions,
   getDashboardMetrics,
   getLegacyConsultationPayload,
   getLegacyLeadsPayload,
+  getLeadUpdatesSince,
   getLeads,
   updateLead,
   updateLeadPriority,
@@ -97,6 +100,12 @@ export const api = onRequest(
       return sendJson(res, 200, { success: true, data });
     }
 
+    if (method === "GET" && path === "/gas/leadUpdates") {
+      const query = leadsQuerySchema.parse(req.query || {});
+      const data = await getLeadUpdatesSince(query);
+      return sendJson(res, 200, { success: true, data });
+    }
+
     if (method === "GET" && path === "/gas/retriveConsData") {
       const query = leadsQuerySchema.parse(req.query || {});
       const data = await getLegacyConsultationPayload(query);
@@ -129,7 +138,7 @@ export const api = onRequest(
         dryRun,
         triggeredBy: "gas_checkAndMatchOrder",
       });
-      if (!dryRun) invalidateLeadsCache();
+      if (!dryRun && summary.matchesApplied > 0) invalidateLeadsCache();
       return sendJson(res, 200, {
         success: true,
         data: formatOrderMatchSuccessMessage(summary),
@@ -237,10 +246,16 @@ export const api = onRequest(
         ...body,
         triggeredBy: body.triggeredBy || "http",
       });
-      if (!body.dryRun && result.updatedCount > 0) {
+      if (!body.dryRun && (result.updatesApplied > 0 || result.updatedCount > 0)) {
         invalidateLeadsCache();
       }
       return sendJson(res, 200, { success: true, data: result });
+    }
+
+    if (method === "POST" && (path === "/admin/delete-leads" || path === "/gas/deleteLeads")) {
+      const body = deleteLeadsSchema.parse(req.body || {});
+      const data = await deleteLeads(body.leadUniqueIds, body.actor);
+      return sendJson(res, 200, { success: true, data });
     }
 
     if (method === "POST" && (path === "/admin/sync-assignees" || path === "/admin/sync-users")) {
