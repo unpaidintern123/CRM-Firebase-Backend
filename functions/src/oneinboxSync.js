@@ -5,6 +5,11 @@
  * Does not touch Sheets, assignment, or other CRM logic.
  */
 
+export function isFlexiFunnelPlatform(platform) {
+  const p = String(platform || "").trim().toLowerCase();
+  return p.includes("flexi funnel") || p.includes("flexifunnel");
+}
+
 function digitsPhone(mobileNo) {
   const d = String(mobileNo || "").replace(/\D/g, "");
   if (!d) return "";

@@ -1,5 +1,6 @@
 import { google } from "googleapis";
 import { getFirestore, getServiceAccountCredentials } from "./firebase.js";
+import { isFlexiFunnelPlatform, pushLeadToOneinbox } from "./oneinboxSync.js";
 import { LEAD_FIELD_MAP } from "./mapper.js";
 import {
   DATE_FIELDS,
@@ -335,12 +336,29 @@ export async function syncLeadsSheetToFirestore(options = {}) {
         const createDoc = buildCreateDoc(incoming, meta);
         if (!dryRun) {
           await ref.set(createDoc, { merge: false });
+          // Sync newly created Flexi Funnel leads with an assignee to OneInbox
+          // (updates existing WhatsApp chats only; never creates empty chats).
+          if (
+            isFlexiFunnelPlatform(createDoc.platform) &&
+            createDoc.assignedTo &&
+            String(createDoc.assignedTo).trim().toLowerCase() !== "unassigned"
+          ) {
+            await pushLeadToOneinbox(createDoc);
+          }
         }
         summary.created += 1;
       } else {
         const patch = buildUpdateDoc(existing, incoming, meta);
         if (!dryRun) {
           await ref.set(patch, { merge: true });
+          // If an existing Flexi Funnel lead just received its assignee, sync to OneInbox.
+          if (
+            patch.assignedTo &&
+            String(patch.assignedTo).trim().toLowerCase() !== "unassigned" &&
+            isFlexiFunnelPlatform(patch.platform || existing.platform || incoming.platform)
+          ) {
+            await pushLeadToOneinbox({ ...existing, ...patch });
+          }
         }
         summary.updated += 1;
       }
