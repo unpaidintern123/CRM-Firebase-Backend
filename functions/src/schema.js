@@ -49,6 +49,7 @@ export const leadsQuerySchema = z.object({
   platform: nullableString,
   search: nullableString,
   since: nullableString,
+  fresh: nullableString,
   limit: z.coerce.number().optional(),
 });
 

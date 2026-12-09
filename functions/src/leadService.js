@@ -133,10 +133,13 @@ export async function getLeads(filters = {}) {
   const now = Date.now();
   const assignedTo = filters.assignedTo ? String(filters.assignedTo).trim() : "";
 
+  // fresh=1 (the CRM's New Leads tab) skips the in-memory cache: another function instance may have changed the lead.
+  const skipCache = String(filters.fresh || "") === "1";
+
   // 1. If assignedTo is specified, check per-user cache
   if (assignedTo) {
     const userCache = userLeadsCache.get(assignedTo);
-    if (userCache?.docs && now - userCache.cachedAt < USER_LEADS_CACHE_TTL_MS) {
+    if (!skipCache && userCache?.docs && now - userCache.cachedAt < USER_LEADS_CACHE_TTL_MS) {
       return filterLeadsInMemory(userCache.docs, filters);
     }
   } else {
@@ -189,12 +192,15 @@ export async function getLeads(filters = {}) {
   }
 
   if (assignedTo) {
-    const existing = userLeadsCache.get(assignedTo) || {};
-    userLeadsCache.set(assignedTo, {
-      ...existing,
-      docs: leads,
-      cachedAt: now,
-    });
+    // Only an agent's FULL list may be cached; a status/city/platform-filtered result is a subset and must not replace it.
+    if (!filters.leadStatus && !filters.city && !filters.platform) {
+      const existing = userLeadsCache.get(assignedTo) || {};
+      userLeadsCache.set(assignedTo, {
+        ...existing,
+        docs: leads,
+        cachedAt: now,
+      });
+    }
   } else if (isUnconstrained) {
     allLeadsCache.docs = leads;
     allLeadsCache.cachedAt = now;
@@ -290,7 +296,6 @@ export async function getLeadUpdatesSince(filters = {}) {
 
   const snap = await query.get();
   const rawDocs = snap.docs.map((doc) => ({ ...doc.data(), leadUniqueId: doc.id }));
-
   const visibleDocs = rawDocs.filter(
     (lead) => (lead.assignmentStatus || "assigned") !== "pending"
   );
