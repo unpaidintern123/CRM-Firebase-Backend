@@ -15,7 +15,7 @@ import {
   DATE_FIELDS,
 } from "./sheetDateUtils.js";
 import { assignLeadBackendRoundRobin } from "./sheetInboundSync.js";
-import { pushLeadToOneinbox } from "./oneinboxSync.js";
+import { isFlexiFunnelPlatform, pushLeadToOneinbox } from "./oneinboxSync.js";
 
 const FOLLOW_UP_STATUSES = new Set([
   "Warm Lead",
@@ -1128,6 +1128,16 @@ export async function createLead(payload) {
     invalidateUserLeadsCache(doc.assignedTo);
   }
   recordCampaignMetadata(db, doc).catch(() => {});
+
+  // WhatsApp / marketing leads are created here (not via the sheet sync).
+  // Push Flexi Funnel assignments onto an existing OneInbox chat only.
+  if (
+    isFlexiFunnelPlatform(doc.platform) &&
+    doc.assignedTo &&
+    String(doc.assignedTo).trim().toLowerCase() !== "unassigned"
+  ) {
+    await pushLeadToOneinbox(doc);
+  }
 
   if (allLeadsCache.docs) {
     allLeadsCache.docs.unshift(doc);
