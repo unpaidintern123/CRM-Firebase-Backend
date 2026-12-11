@@ -23,6 +23,8 @@ export const leadUpdateSchema = z.object({
   consultationType: nullableString,
   consultationStatus: nullableString,
   initialRemark: nullableString,
+  // Set only by the IVR: ringing | answered | missed
+  callState: z.string().optional().nullable(),
   detailComment: nullableString,
   Q1: nullableString,
   Q2: nullableString,

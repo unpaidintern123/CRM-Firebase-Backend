@@ -50,8 +50,16 @@ export const LEAD_FIELD_MAP = {
   Query: "query",
 };
 
+// A call cannot still be ringing an hour after the lead was made: covers an end signal that never arrived.
+function callStateOf(doc) {
+  const state = doc.callState || "";
+  const stale = state === "ringing" && Date.now() - Date.parse(doc.createdAt || "") > 60 * 60 * 1000;
+  return stale ? "" : state;
+}
+
 export function toLegacyLead(doc) {
   return {
+    "call state": callStateOf(doc),
     "lead date": firestoreDateToDisplayString(doc.leadDate) || "",
     "lead unique id": doc.leadUniqueId || "",
     "client name": doc.clientName || "",
