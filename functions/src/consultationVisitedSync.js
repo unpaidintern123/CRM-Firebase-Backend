@@ -1,4 +1,5 @@
 import { updateMultipleLeadRowsInSheets } from "./sheetsExport.js";
+import { pushLeadToOneinbox } from "./oneinboxSync.js";
 import { google } from "googleapis";
 import { getFirestore, getServiceAccountCredentials } from "./firebase.js";
 import { ApiError } from "./errors.js";
@@ -270,6 +271,9 @@ export async function syncConsultationVisitedLeads(options = {}) {
           }
         }
         await updateMultipleLeadRowsInSheets(updatedLeads);
+        for (const lead of updatedLeads) {
+          void pushLeadToOneinbox(lead);
+        }
       }
     } catch (err) {
       console.error("Failed to sync consultation visited rows to sheets:", err);

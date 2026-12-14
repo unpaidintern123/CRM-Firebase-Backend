@@ -5,6 +5,13 @@
  * Does not touch Sheets, assignment, or other CRM logic.
  */
 
+import { firestoreDateToDisplayString } from "./sheetDateUtils.js";
+
+function crmDate(value) {
+  const s = firestoreDateToDisplayString(value);
+  return s || "";
+}
+
 export function isFlexiFunnelPlatform(platform) {
   const p = String(platform || "").trim().toLowerCase();
   return p.includes("flexi funnel") || p.includes("flexifunnel");
@@ -35,6 +42,13 @@ export async function pushLeadToOneinbox(lead) {
     assignedTo: lead.assignedTo || "",
     Source: lead.campaignsource || lead.platform || "CRM",
     platform: lead.platform || "",
+    // Task 2 drips read these off the lead. Stage alone is not enough:
+    // a booked online consult must not get the "missed appointment" message.
+    consutlationBookedDate: crmDate(lead.consutlationBookedDate),
+    consutlationVisitedDate: crmDate(lead.consutlationVisitedDate),
+    consultationType: lead.consultationType || "",
+    orderStatus: lead.orderStatus || "",
+    updatedAt: crmDate(lead.updatedAt) || crmDate(lead.crmUpdatedAt),
   };
 
   // 5s was aborting on cold oneinbox ("operation was aborted due to timeout").

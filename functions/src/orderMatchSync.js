@@ -3,6 +3,7 @@ import { getFirestore, getServiceAccountCredentials } from "./firebase.js";
 import { ApiError } from "./errors.js";
 
 import { normalizeDateToIso } from "./sheetDateUtils.js";
+import { pushLeadToOneinbox } from "./oneinboxSync.js";
 
 const DEFAULT_ORDER_SPREADSHEET_ID = "1BWQb_mxcwH6XCRpNYWCM_J3fYgZZ3Uq5hshqM0_d0l0";
 const DEFAULT_ORDER_SHEET_NAME = "Order Forms";
@@ -115,6 +116,13 @@ export async function matchOrdersToVisitedLeads(options = {}) {
       leadUniqueId: doc.id,
       orderDate: order.orderDate,
       totalSalesAmount: order.salesAmount,
+      oneinboxLead: {
+        ...lead,
+        leadUniqueId: doc.id,
+        orderStatus: "Booked",
+        totalSalesAmount: order.salesAmount,
+        orderDate: order.orderDate,
+      },
     });
   }
 
@@ -170,6 +178,9 @@ export async function matchOrdersToVisitedLeads(options = {}) {
       await batch.commit();
     }
     summary.matchesApplied = updates.length;
+    for (const u of updates) {
+      void pushLeadToOneinbox(u.oneinboxLead);
+    }
   }
 
   summary.finishedAt = nowIso();
