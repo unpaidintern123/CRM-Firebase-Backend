@@ -378,6 +378,21 @@ export async function deleteLeads(leadUniqueIds = [], actor = "admin_delete") {
   };
 }
 
+/**
+ * Fields that take a lead out of "pending" when an update gives it a real agent. Pending leads are left out of every
+ * agent's list, so setting the name alone would leave the lead hidden.
+ */
+export function pendingAssignmentPatch(current, changes, now) {
+  const agent = String(changes.assignedTo || "").trim();
+  if (current.assignmentStatus !== "pending" || !agent || agent.toLowerCase() === "unassigned") return {};
+  return {
+    assignmentStatus: "assigned",
+    syncStatus: "synced",
+    assignedAt: current.assignedAt || now,
+    assignmentSource: "manual",
+  };
+}
+
 export async function updateLead(payload, options = {}) {
   const db = getFirestore();
   const leadRef = db.collection("leads").doc(payload.leadUniqueId);
@@ -477,6 +492,8 @@ export async function updateLead(payload, options = {}) {
       crmUpdatedAt: nowIso(),
       lastIdempotencyKey: idempotencyKey,
     };
+    // sanitizedPayload holds only what this request sent, so an unrelated edit does not change the assignment.
+    Object.assign(updateDoc, pendingAssignmentPatch(current, sanitizedPayload, updateDoc.updatedAt));
 
     tx.set(leadRef, updateDoc, { merge: true });
 
