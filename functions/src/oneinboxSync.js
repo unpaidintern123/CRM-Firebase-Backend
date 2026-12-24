@@ -48,6 +48,9 @@ export async function pushLeadToOneinbox(lead) {
     consutlationVisitedDate: crmDate(lead.consutlationVisitedDate),
     consultationType: lead.consultationType || "",
     orderStatus: lead.orderStatus || "",
+    // Drip safeguards: follow-up calls count toward the 10-attempt cap and
+    // pause automated messages for 48h.
+    noOfFollowups: Number(lead.noOfFollowups) || 0,
     updatedAt: crmDate(lead.updatedAt) || crmDate(lead.crmUpdatedAt),
   };
 
